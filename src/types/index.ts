@@ -240,7 +240,7 @@ export type SectionType =
 
 export type PerformanceResource = 'cpu' | 'memory' | 'disk' | 'network' | 'gpu';
 
-export type SimulationMode = 'normaddssl' | 'loading' | 'empty' | 'unavailable_metrics' | 'error';
+export type SimulationMode = 'normal' | 'loading' | 'empty' | 'unavailable_metrics' | 'error';
 
 export interface GlobalShortcutConfig {
   keyCombo: string;
