@@ -10,7 +10,9 @@ import {
 import { INITIAL_PERFORMANCE } from './mockData';
 
 // const API_BASE_URL = 'http://localhost:8002';
-const API_BASE_URL = 'http://localhost:5000';
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'https://localhost:7236';
+//const API_BASE_URL = 'http://localhost:5000';
 // const API_BASE_URL = 'https://localhost:7236';
 // const API_BASE_URL = 'http://huzaifadot.pagekite.me';
 const POLL_INTERVAL = 1000;
