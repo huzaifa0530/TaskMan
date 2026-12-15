@@ -166,12 +166,13 @@ const handleKillProcess = async (pid: number): Promise<void> => {
                     onAction={() => telemetryService.retryConnection()}
                   />
                 ) : (
-                  <ProcessesView
-                    processes={telemetry.processes}
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    onSelectProcess={(proc) => setSelectedProcess(proc)}
-                  />
+                  <<ProcessesView
+  processes={telemetry.processes}
+  processGroups={telemetry.processGroups}
+  searchQuery={searchQuery}
+  onSearchChange={setSearchQuery}
+  onSelectProcess={(proc) => setSelectedProcess(proc)}
+/>
                 )}
               </>
             )}
