@@ -157,25 +157,26 @@ const handleKillProcess = async (pid: number): Promise<void> => {
               />
             )}
 
-            {currentSection === 'processes' && (
-              <>
-                {telemetry.processes.length === 0 ? (
-                  <EmptyState
-                    title="No Processes Found"
-                    description="No active process telemetry descriptors were returned by the system daemon."
-                    onAction={() => telemetryService.retryConnection()}
-                  />
-                ) : (
-                  <<ProcessesView
-  processes={telemetry.processes}
-  processGroups={telemetry.processGroups}
-  searchQuery={searchQuery}
-  onSearchChange={setSearchQuery}
-  onSelectProcess={(proc) => setSelectedProcess(proc)}
-/>
-                )}
-              </>
-            )}
+      {currentSection === 'processes' && (
+  <>
+    {telemetry.processes.length === 0 ? (
+      <EmptyState
+        title="No Processes Found"
+        description="No active process telemetry descriptors were returned by the system daemon."
+        onAction={() => telemetryService.retryConnection()}
+      />
+    ) : (
+      <ProcessesView
+        processes={telemetry.processes}
+        processGroups={telemetry.processGroups}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSelectProcess={(proc) => setSelectedProcess(proc)}
+      />
+    )}
+  </>
+)}
+        
 
             {currentSection === 'performance' && (
               <PerformanceView performance={telemetry.performance} />
