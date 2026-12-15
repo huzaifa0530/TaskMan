@@ -41,26 +41,7 @@ export interface PerformanceApiResponse {
   networkTotalKbps: number;
 }
 
-/* ------------------------------------------------------------------ */
-/* Grouped process support (/api/Processes/grouped)                    */
-/* ------------------------------------------------------------------ */
 
-export interface ProcessGroupDto {
-  applicationName: string;
-  executablePath: string | null;
-  processCount: number;
-  memoryBytes: number;
-  cpuPercentage: number;
-  diskReadMBps: number;
-  diskWriteMBps: number;
-  diskTotalMBps: number;
-  networkUploadBytesPerSecond: number;
-  networkDownloadBytesPerSecond: number;
-  networkTotalBytesPerSecond: number;
-  gpuPercentage: number;
-  powerUsage: string;
-  processes: ProcessDto[];
-}
 
 const POWER_RANK: Record<string, number> = {
   'not supported': 0,
@@ -116,15 +97,15 @@ const groupSortValue = (
     case 'name':
       return g.applicationName.toLowerCase();
     case 'cpu':
-      return g.cpuPercentage;
+      return g.cpuPercentage ?? -1;
     case 'memory':
       return g.memoryBytes;
     case 'disk':
-      return g.diskTotalMBps;
+      return g.diskTotalMBps ?? -1;
     case 'network':
-      return g.networkTotalBytesPerSecond;
+      return g.networkTotalBytesPerSecond ?? -1;
     case 'gpu':
-      return g.gpuPercentage;
+      return g.gpuPercentage ?? -1;
     case 'power':
       return powerRank(g.powerUsage);
   }
@@ -946,14 +927,14 @@ private mapProcessGroup(group: AnyRecord): ProcessGroupDto {
     executablePath: group.executablePath ?? null,
     processCount: numberValue(group.processCount, processes.length),
     memoryBytes: Math.max(0, numberValue(group.totalMemoryUsage)),
-    cpuPercentage: metricValue(group.totalCpu) as any,
-    diskReadMBps: read as any,
-    diskWriteMBps: write as any,
-    diskTotalMBps: metricSum(read, write) as any,
-    networkUploadBytesPerSecond: upload as any,
-    networkDownloadBytesPerSecond: download as any,
-    networkTotalBytesPerSecond: metricSum(upload, download) as any,
-    gpuPercentage: metricValue(group.totalGpuUsagePercentage) as any,
+    cpuPercentage: metricValue(group.totalCpu),
+    diskReadMBps: read,
+    diskWriteMBps: write,
+    diskTotalMBps: metricSum(read, write),
+    networkUploadBytesPerSecond: upload,
+    networkDownloadBytesPerSecond: download,
+    networkTotalBytesPerSecond: metricSum(upload, download),
+    gpuPercentage: metricValue(group.totalGpuUsagePercentage),
     powerUsage: powerUsage ?? 'N/A',
     processes,
   };

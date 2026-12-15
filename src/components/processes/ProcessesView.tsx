@@ -76,11 +76,11 @@ interface ProcessGroup {
   processes: ProcessDto[];
   status: string;
   userName: string | null;
-  cpu: number;
+  cpu: number | null;
   memory: number;
-  disk: number;
-  network: number;
-  gpu: number;
+  disk: number | null;
+  network: number | null;
+  gpu: number | null;
   power: string | null;
   minPid: number;
 }
@@ -95,7 +95,10 @@ const buildGroups = (groups: ProcessGroupDto[]): ProcessGroup[] =>
     userName: g.processes[0]?.userName ?? null,
     cpu: g.cpuPercentage,
     memory: g.memoryBytes,
-    disk: g.diskTotalMBps * 1024 * 1024,
+    disk:
+      g.diskTotalMBps === null
+        ? null
+        : g.diskTotalMBps * 1024 * 1024,
     network: g.networkTotalBytesPerSecond,
     gpu: g.gpuPercentage,
     power: g.powerUsage,
@@ -118,22 +121,22 @@ interface Metrics {
 const procMetrics = (p: ProcessDto): Metrics => ({
   name: p.processName.toLowerCase(),
   pid: p.processId,
-  cpu: p.usagePercentage ?? 0,
+  cpu: p.usagePercentage ?? -1,
   memory: p.memoryBytes ?? 0,
   disk: procDisk(p),
   network: procNet(p),
-  gpu: p.gpuPercentage ?? 0,
+  gpu: p.gpuPercentage ?? -1,
   power: powerRank(p.powerUsageLevel),
 });
 
 const groupMetrics = (g: ProcessGroup): Metrics => ({
   name: g.name.toLowerCase(),
   pid: g.minPid,
-  cpu: g.cpu,
+  cpu: g.cpu ?? -1,
   memory: g.memory,
-  disk: g.disk,
-  network: g.network,
-  gpu: g.gpu,
+  disk: g.disk ?? -1,
+  network: g.network ?? -1,
+  gpu: g.gpu ?? -1,
   power: powerRank(g.power),
 });
 
@@ -177,22 +180,22 @@ const Tile: React.FC<{
 );
 
 const MetricTiles: React.FC<{
-  cpu: number;
+  cpu: number | null;
   memory: number;
-  disk: number;
-  network: number;
-  gpu: number;
+  disk: number | null;
+  network: number | null;
+  gpu: number | null;
   gpuEngine?: string | null;
   power: string | null;
 }> = ({ cpu, memory, disk, network, gpu, gpuEngine, power }) => {
-  const cpuColor = getUtilizationColor(cpu);
+  const cpuColor = getUtilizationColor(cpu ?? 0);
 
   return (
     <div className="grid grid-cols-2 gap-2 my-2.5 text-xs font-mono">
       <Tile
         icon={<Cpu size={11} className="text-hud-cyan" />}
         label="CPU"
-        value={formatPercentage(cpu)}
+        value={cpu === null ? 'N/A' : formatPercentage(cpu)}
         valueClass={`text-sm ${cpuColor.text}`}
       />
       <Tile
@@ -204,12 +207,12 @@ const MetricTiles: React.FC<{
       <Tile
         icon={<HardDrive size={11} className="text-hud-amber" />}
         label="Disk"
-        value={formatSpeed(disk)}
+        value={disk === null ? 'N/A' : formatSpeed(disk)}
       />
       <Tile
         icon={<Wifi size={11} className="text-sky-400" />}
         label="Network"
-        value={formatSpeed(network)}
+        value={network === null ? 'N/A' : formatSpeed(network)}
         valueClass="text-sky-400"
       />
       <Tile
@@ -217,7 +220,7 @@ const MetricTiles: React.FC<{
         label="GPU"
         value={
           <>
-            {formatPercentage(gpu)}
+            {gpu === null ? 'N/A' : formatPercentage(gpu)}
             {gpuEngine ? (
               <span className="ml-1 text-[10px] font-normal text-slate-400">
                 {gpuEngine}
@@ -241,7 +244,6 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
   processes,
   processGroups,
   searchQuery,
-  onSearchChange,
   onSelectProcess,
 }) => {
   const [sortField, setSortField] = useState<SortField>('cpu');
@@ -303,7 +305,7 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
         g.processes.some((p) => p.status === 'Suspended')
       );
     } else if (statusFilter === 'high_cpu') {
-      groups = groups.filter((g) => g.cpu >= 10);
+      groups = groups.filter((g) => g.cpu !== null && g.cpu >= 10);
     } else if (statusFilter === 'high_memory') {
       groups = groups.filter((g) => g.memory >= 1000000000);
     }
@@ -390,14 +392,18 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
               >
                 <span>{item.label}</span>
                 {sortField === item.id && (
-                  <span className="text-[10px] text-hud-cyan">{sortAsc ? '▲' : '▼'}</span>
+                  <span className="text-[10px] text-hud-cyan">
+                    {sortAsc ? '▲' : '▼'}
+                  </span>
                 )}
               </button>
             ))}
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-slate-400 uppercase mr-1">View:</span>
+            <span className="text-xs font-mono text-slate-400 uppercase mr-1">
+              View:
+            </span>
             {(['grouped', 'individual'] as ViewMode[]).map((m) => (
               <button
                 key={m}
@@ -417,9 +423,15 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
 
       <div className="flex items-center justify-between text-xs font-mono text-slate-400 px-1">
         <span>
-          Showing <span className="text-hud-cyan font-bold font-telemetry">{shownCount}</span> of{' '}
+          Showing{' '}
+          <span className="text-hud-cyan font-bold font-telemetry">
+            {shownCount}
+          </span>{' '}
+          of{' '}
           <span className="text-white font-telemetry">{totalCount}</span>{' '}
-          {viewMode === 'grouped' ? 'application groups' : 'process telemetry cards'}
+          {viewMode === 'grouped'
+            ? 'application groups'
+            : 'process telemetry cards'}
         </span>
         <span className="text-[11px] text-slate-400 hidden sm:inline">
           {viewMode === 'grouped'
@@ -468,7 +480,9 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
                         <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5 flex items-center gap-1.5">
                           <User size={10} className="text-slate-500" />
                           <span>
-                            {proc.userName || <span className="italic text-slate-600">N/A</span>}
+                            {proc.userName || (
+                              <span className="italic text-slate-600">N/A</span>
+                            )}
                           </span>
                         </div>
                       </div>
@@ -492,7 +506,9 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
 
                 <div className="pt-2 flex items-center justify-between text-[10px] font-mono text-slate-400">
                   <span />
-                  <span className="text-hud-cyan group-hover:underline">Inspect Process →</span>
+                  <span className="text-hud-cyan group-hover:underline">
+                    Inspect Process →
+                  </span>
                 </div>
               </div>
             );
@@ -545,7 +561,9 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
                         <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5 flex items-center gap-1.5">
                           <User size={10} className="text-slate-500" />
                           <span>
-                            {g.userName || <span className="italic text-slate-600">N/A</span>}
+                            {g.userName || (
+                              <span className="italic text-slate-600">N/A</span>
+                            )}
                           </span>
                         </div>
                       </div>
@@ -574,7 +592,9 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
                         {isOpen ? 'Hide processes' : 'Show processes'}
                       </span>
                     ) : (
-                      <span className="text-hud-cyan group-hover:underline">Inspect Process →</span>
+                      <span className="text-hud-cyan group-hover:underline">
+                        Inspect Process →
+                      </span>
                     )}
                   </div>
                 </div>
