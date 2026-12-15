@@ -180,13 +180,33 @@ const emptyPerformanceApi: PerformanceApiResponse = {
 
 const numberValue = (value: unknown, fallback = 0): number => {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
+
   if (typeof value === 'string') {
     const parsed = Number.parseFloat(value.replace(/,/g, ''));
     return Number.isFinite(parsed) ? parsed : fallback;
   }
+
   return fallback;
 };
 
+const metricValue = (value: unknown): number | null => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+
+  return value;
+};
+
+const metricSum = (
+  first: number | null,
+  second: number | null
+): number | null => {
+  if (first === null || second === null) return null;
+
+  const total = first + second;
+
+  return Number.isFinite(total) ? total : null;
+};
 const clone = <T,>(value: T): T =>
   JSON.parse(JSON.stringify(value));
 
@@ -816,99 +836,128 @@ next.disk.writeHistory = [];
    * Maps one child process from /api/Processes/grouped.
    * Note the API's odd casing: "gpU_engine".
    */
-  private mapProcess(item: AnyRecord): ProcessDto {
-    const memoryBytes = numberValue(item.memoryUsage);
+private mapProcess(item: AnyRecord): ProcessDto {
+  const memoryBytes = Math.max(0, numberValue(item.memoryUsage));
 
-    const diskRead = numberValue(item.diskReadMBps);
-    const diskWrite = numberValue(item.diskWriteMBps);
+  const diskRead = metricValue(item.diskReadMBps);
+  const diskWrite = metricValue(item.diskWriteMBps);
 
-    const upload = numberValue(item.networkUploadBytesPerSecond);
-    const download = numberValue(item.networkDownloadBytesPerSecond);
+  const upload = metricValue(item.networkUploadBytesPerSecond);
+  const download = metricValue(item.networkDownloadBytesPerSecond);
 
-    const rawEngine =
-      item.gpU_engine ?? item.gpu_engine ?? item.gpuEngine ?? null;
-    const gpuEngine =
-      rawEngine && String(rawEngine).toUpperCase() !== 'N/A'
-        ? String(rawEngine)
-        : null;
+  const rawEngine =
+    item.gpU_engine ?? item.gpu_engine ?? item.gpuEngine ?? null;
 
-    return {
-      processId: numberValue(item.processId),
-      processName: String(item.processName ?? item.name ?? 'Unknown process'),
-      status: String(item.status ?? 'Unknown'),
-      userName: item.username ?? item.userName ?? null,
+  const gpuEngine =
+    rawEngine && String(rawEngine).toUpperCase() !== 'N/A'
+      ? String(rawEngine)
+      : null;
 
-      usagePercentage: numberValue(item.cpu),
+  const cpu = metricValue(item.cpu);
+  const gpu = metricValue(item.gpuUsagePercentage);
 
-      memoryBytes,
-      usageMB: memoryBytes / MB,
+  const readBytesPerSecond =
+    diskRead === null ? null : diskRead * MB;
 
-      readBytesPerSecond: diskRead * MB,
-      writeBytesPerSecond: diskWrite * MB,
-      totalBytesPerSecond: (diskRead + diskWrite) * MB,
+  const writeBytesPerSecond =
+    diskWrite === null ? null : diskWrite * MB;
 
-      downloadBytesPerSecond: download,
-      uploadBytesPerSecond: upload,
+  const totalBytesPerSecond = metricSum(
+    readBytesPerSecond,
+    writeBytesPerSecond
+  );
 
-      gpuPercentage: numberValue(item.gpuUsagePercentage),
-      gpuEngine,
-      gpuMemoryBytes: null,
+  const powerUsage = String(item.power_usage ?? 'N/A');
 
-      powerUsageLevel: item.power_usage ?? null,
-      powerUsageTrend: item.power_usage_trend ?? null,
+  return {
+    processId: numberValue(item.processId),
+    processName: String(item.processName ?? item.name ?? 'Unknown process'),
+    status: String(item.status ?? 'Unknown'),
+    userName: item.username ?? item.userName ?? null,
 
-      executablePath: item.executablePath ?? null,
-      startTime: item.startTime ?? null,
-      sessionId: numberValue(item.sessionId),
+    usagePercentage: cpu,
 
-      // Not provided by the current API
-      memorySharePercentage: null,
-      architecture: null,
-      threadsCount: null,
-      handlesCount: null,
-      commandLine: null,
-      parentProcessId: null,
-      cpuTimeSeconds: null,
-      priority: 'Normal',
-      processIcon: null,
-      uacVirtualization: item.uacVirtualization ?? null,
-    } as unknown as ProcessDto;
-  }
+    memoryBytes,
+    usageMB: memoryBytes / MB,
 
-  private mapProcessGroup(group: AnyRecord): ProcessGroupDto {
-    const processes: ProcessDto[] = (
-      Array.isArray(group.processes) ? group.processes : []
-    ).map((p: AnyRecord) => this.mapProcess(p));
+    readBytesPerSecond,
+    writeBytesPerSecond,
+    totalBytesPerSecond,
 
-    const read = numberValue(group.totalDiskReadMBps);
-    const write = numberValue(group.totalDiskWriteMBps);
-    const upload = numberValue(group.totalNetworkUploadBytesPerSecond);
-    const download = numberValue(group.totalNetworkDownloadBytesPerSecond);
+    downloadBytesPerSecond: download,
+    uploadBytesPerSecond: upload,
 
-    // Group power level = highest power level among its processes.
-    const powerUsage = processes.reduce<string>((best, p) => {
-      const level = (p as any).powerUsageLevel as string | null;
-      return powerRank(level) > powerRank(best) ? (level as string) : best;
-    }, 'Very low');
+    gpuPercentage: gpu,
+    gpuEngine,
+    gpuMemoryBytes: null,
 
-    return {
-      applicationName: String(group.applicationName ?? 'Unknown'),
-      executablePath: group.executablePath ?? null,
-      processCount: numberValue(group.processCount, processes.length),
-      memoryBytes: numberValue(group.totalMemoryUsage),
-      cpuPercentage: numberValue(group.totalCpu),
-      diskReadMBps: read,
-      diskWriteMBps: write,
-      diskTotalMBps: read + write,
-      networkUploadBytesPerSecond: upload,
-      networkDownloadBytesPerSecond: download,
-      networkTotalBytesPerSecond: upload + download,
-      gpuPercentage: numberValue(group.totalGpuUsagePercentage),
-      powerUsage,
-      processes,
-    };
-  }
+    powerUsageLevel:
+      powerUsage.toLowerCase() === 'n/a' ? null : powerUsage as any,
 
+    powerUsageTrend:
+      item.power_usage_trend ?? null,
+
+    executablePath: item.executablePath ?? null,
+    startTime: item.startTime ?? null,
+    sessionId: item.sessionId == null
+      ? null
+      : numberValue(item.sessionId),
+
+    memorySharePercentage: null,
+    architecture: null,
+    threadsCount: null,
+    handlesCount: null,
+    commandLine: null,
+    parentProcessId: item.parentProcessId ?? null,
+    cpuTimeSeconds: null,
+    priority: 'Normal',
+    processIcon: null,
+  } as unknown as ProcessDto;
+}
+
+private mapProcessGroup(group: AnyRecord): ProcessGroupDto {
+  const processes: ProcessDto[] = (
+    Array.isArray(group.processes) ? group.processes : []
+  ).map((p: AnyRecord) => this.mapProcess(p));
+
+  const read = metricValue(group.totalDiskReadMBps);
+  const write = metricValue(group.totalDiskWriteMBps);
+
+  const upload = metricValue(
+    group.totalNetworkUploadBytesPerSecond
+  );
+
+  const download = metricValue(
+    group.totalNetworkDownloadBytesPerSecond
+  );
+
+  const powerUsage = processes.reduce<string | null>((best, process) => {
+    const level = process.powerUsageLevel as string | null;
+
+    if (!level) return best;
+
+    return !best || powerRank(level) > powerRank(best)
+      ? level
+      : best;
+  }, null);
+
+  return {
+    applicationName: String(group.applicationName ?? 'Unknown'),
+    executablePath: group.executablePath ?? null,
+    processCount: numberValue(group.processCount, processes.length),
+    memoryBytes: Math.max(0, numberValue(group.totalMemoryUsage)),
+    cpuPercentage: metricValue(group.totalCpu) as any,
+    diskReadMBps: read as any,
+    diskWriteMBps: write as any,
+    diskTotalMBps: metricSum(read, write) as any,
+    networkUploadBytesPerSecond: upload as any,
+    networkDownloadBytesPerSecond: download as any,
+    networkTotalBytesPerSecond: metricSum(upload, download) as any,
+    gpuPercentage: metricValue(group.totalGpuUsagePercentage) as any,
+    powerUsage: powerUsage ?? 'N/A',
+    processes,
+  };
+}
   private mapStartupApp(item: AnyRecord, index: number): StartupAppDto {
     return {
       ...item,

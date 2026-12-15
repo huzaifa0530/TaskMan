@@ -58,14 +58,14 @@ export interface ProcessGroupDto {
   executablePath: string | null;
   processCount: number;
   memoryBytes: number;
-  cpuPercentage: number;
-  diskReadMBps: number;
-  diskWriteMBps: number;
-  diskTotalMBps: number;
-  networkUploadBytesPerSecond: number;
-  networkDownloadBytesPerSecond: number;
-  networkTotalBytesPerSecond: number;
-  gpuPercentage: number;
+  cpuPercentage: number | null;
+  diskReadMBps: number | null;
+  diskWriteMBps: number | null;
+  diskTotalMBps: number | null;
+  networkUploadBytesPerSecond: number | null;
+  networkDownloadBytesPerSecond: number | null;
+  networkTotalBytesPerSecond: number | null;
+  gpuPercentage: number | null;
   powerUsage: string;
   processes: ProcessDto[];
 }
