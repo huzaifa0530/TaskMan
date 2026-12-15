@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from 'react';
 import {
   ArrowUpDown,
@@ -12,7 +13,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
-import { ProcessDto } from '../../types';
+import { ProcessDto, ProcessGroupDto } from '../../types';
 import { ProcessIcon } from '../common/ProcessIcon';
 import {
   formatBytes,
@@ -24,6 +25,7 @@ import {
 
 interface ProcessesViewProps {
   processes: ProcessDto[];
+  processGroups: ProcessGroupDto[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onSelectProcess: (process: ProcessDto) => void;
@@ -38,12 +40,9 @@ type SortField =
   | 'power'
   | 'name'
   | 'pid';
+
 type FilterStatus = 'all' | 'running' | 'suspended' | 'high_cpu' | 'high_memory';
 type ViewMode = 'grouped' | 'individual';
-
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
 
 const POWER_RANK: Record<string, number> = {
   'not supported': 0,
@@ -86,41 +85,24 @@ interface ProcessGroup {
   minPid: number;
 }
 
-const buildGroups = (list: ProcessDto[]): ProcessGroup[] => {
-  const map = new Map<string, ProcessDto[]>();
-  for (const p of list) {
-    const key = p.processName;
-    const arr = map.get(key);
-    if (arr) arr.push(p);
-    else map.set(key, [p]);
-  }
-
-  return Array.from(map.entries()).map(([name, procs]) => {
-    const worstPower = procs.reduce<string | null>(
-      (best, p) =>
-        powerRank(p.powerUsageLevel) > powerRank(best)
-          ? (p.powerUsageLevel as string)
-          : best,
-      null
-    );
-
-    return {
-      name,
-      processes: procs,
-      status: procs.some((p) => p.status === 'Running')
-        ? 'Running'
-        : procs[0]?.status ?? 'Unknown',
-      userName: procs[0]?.userName ?? null,
-      cpu: procs.reduce((s, p) => s + (p.usagePercentage ?? 0), 0),
-      memory: procs.reduce((s, p) => s + (p.memoryBytes ?? 0), 0),
-      disk: procs.reduce((s, p) => s + procDisk(p), 0),
-      network: procs.reduce((s, p) => s + procNet(p), 0),
-      gpu: procs.reduce((s, p) => s + (p.gpuPercentage ?? 0), 0),
-      power: worstPower,
-      minPid: Math.min(...procs.map((p) => p.processId)),
-    };
-  });
-};
+const buildGroups = (groups: ProcessGroupDto[]): ProcessGroup[] =>
+  groups.map((g) => ({
+    name: g.applicationName,
+    processes: g.processes,
+    status: g.processes.some((p) => p.status === 'Running')
+      ? 'Running'
+      : g.processes[0]?.status ?? 'Unknown',
+    userName: g.processes[0]?.userName ?? null,
+    cpu: g.cpuPercentage,
+    memory: g.memoryBytes,
+    disk: g.diskTotalMBps * 1024 * 1024,
+    network: g.networkTotalBytesPerSecond,
+    gpu: g.gpuPercentage,
+    power: g.powerUsage,
+    minPid: g.processes.length
+      ? Math.min(...g.processes.map((p) => p.processId))
+      : 0,
+  }));
 
 interface Metrics {
   name: string;
@@ -162,7 +144,6 @@ const compareMetrics = (a: Metrics, b: Metrics, field: SortField): number => {
     case 'pid':
       return a.pid - b.pid;
     default:
-      // numeric fields sort high -> low by default
       return b[field] - a[field];
   }
 };
@@ -177,10 +158,6 @@ const SORT_ITEMS: { id: SortField; label: string }[] = [
   { id: 'name', label: 'Name' },
   { id: 'pid', label: 'PID' },
 ];
-
-/* ------------------------------------------------------------------ */
-/* Small presentational pieces                                         */
-/* ------------------------------------------------------------------ */
 
 const Tile: React.FC<{
   icon: React.ReactNode;
@@ -209,6 +186,7 @@ const MetricTiles: React.FC<{
   power: string | null;
 }> = ({ cpu, memory, disk, network, gpu, gpuEngine, power }) => {
   const cpuColor = getUtilizationColor(cpu);
+
   return (
     <div className="grid grid-cols-2 gap-2 my-2.5 text-xs font-mono">
       <Tile
@@ -259,12 +237,9 @@ const MetricTiles: React.FC<{
   );
 };
 
-/* ------------------------------------------------------------------ */
-/* View                                                                */
-/* ------------------------------------------------------------------ */
-
 export const ProcessesView: React.FC<ProcessesViewProps> = ({
   processes,
+  processGroups,
   searchQuery,
   onSearchChange,
   onSelectProcess,
@@ -282,7 +257,6 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
 
   const sortDir = (n: number) => (sortAsc ? -n : n);
 
-  /* ---------- individual mode ---------- */
   const filteredProcesses = useMemo(() => {
     let result = [...processes];
 
@@ -306,12 +280,10 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
     );
 
     return result;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [processes, searchQuery, sortField, sortAsc, statusFilter]);
 
-  /* ---------- grouped mode ---------- */
   const filteredGroups = useMemo(() => {
-    let groups = buildGroups(processes);
+    let groups = buildGroups(processGroups);
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -323,9 +295,13 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
     }
 
     if (statusFilter === 'running') {
-      groups = groups.filter((g) => g.processes.some((p) => p.status === 'Running'));
+      groups = groups.filter((g) =>
+        g.processes.some((p) => p.status === 'Running')
+      );
     } else if (statusFilter === 'suspended') {
-      groups = groups.filter((g) => g.processes.some((p) => p.status === 'Suspended'));
+      groups = groups.filter((g) =>
+        g.processes.some((p) => p.status === 'Suspended')
+      );
     } else if (statusFilter === 'high_cpu') {
       groups = groups.filter((g) => g.cpu >= 10);
     } else if (statusFilter === 'high_memory') {
@@ -337,8 +313,7 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
     );
 
     return groups;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [processes, searchQuery, sortField, sortAsc, statusFilter]);
+  }, [processGroups, searchQuery, sortField, sortAsc, statusFilter]);
 
   const handleSortChange = (field: SortField) => {
     if (sortField === field) {
@@ -364,8 +339,9 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
 
   const shownCount =
     viewMode === 'grouped' ? filteredGroups.length : filteredProcesses.length;
+
   const totalCount =
-    viewMode === 'grouped' ? buildGroups(processes).length : processes.length;
+    viewMode === 'grouped' ? processGroups.length : processes.length;
 
   return (
     <div className="space-y-4">
@@ -536,13 +512,15 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
                   role="button"
                   tabIndex={0}
                   onClick={() =>
-                    isMulti ? toggleExpanded(g.name) : onSelectProcess(first)
+                    isMulti && first
+                      ? toggleExpanded(g.name)
+                      : first && onSelectProcess(first)
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      if (isMulti) toggleExpanded(g.name);
-                      else onSelectProcess(first);
+                      if (isMulti && first) toggleExpanded(g.name);
+                      else if (first) onSelectProcess(first);
                     }
                   }}
                   className="cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-hud-cyan"

@@ -53,7 +53,22 @@ export interface ProcessDto {
   handlesCount: number | null;
   commandLine: string | null;
 }
-
+export interface ProcessGroupDto {
+  applicationName: string;
+  executablePath: string | null;
+  processCount: number;
+  memoryBytes: number;
+  cpuPercentage: number;
+  diskReadMBps: number;
+  diskWriteMBps: number;
+  diskTotalMBps: number;
+  networkUploadBytesPerSecond: number;
+  networkDownloadBytesPerSecond: number;
+  networkTotalBytesPerSecond: number;
+  gpuPercentage: number;
+  powerUsage: string;
+  processes: ProcessDto[];
+}
 export interface MetricDataPoint {
   timestamp: number;
   value: number;

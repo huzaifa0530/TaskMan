@@ -1,5 +1,6 @@
 import {
   ProcessDto,
+  ProcessGroupDto,
   SystemPerformanceDto,
   AppHistoryDto,
   StartupAppDto,
