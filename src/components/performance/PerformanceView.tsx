@@ -39,12 +39,12 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
 
   const { cpu, memory, disk, network, gpu } = performance;
 
-  const cpuName = cpu.processorName || 'CPU model unavailable';
+  const cpuName = 'Processor model unavailable';
   const diskName = disk.modelName || 'Disk model unavailable';
   const diskType = disk.diskType || 'Type not reported';
   const networkName =
     network.adapterModel || network.adapterName || 'Adapter model unavailable';
-  const gpuName = gpu.name || 'GPU model unavailable';
+  const gpuName = 'GPU model unavailable';
 
   const memoryPercentage =
     memory.totalBytes > 0
@@ -59,10 +59,8 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
   const gpuMemoryPercentage =
     gpuMemoryTotal > 0 ? (gpuMemoryUsed / gpuMemoryTotal) * 100 : 0;
 
-  const cacheL2 =
-    cpu.l2CacheKB > 0 ? `${cpu.l2CacheKB} KB` : `${cpu.l2CacheMB} MB`;
-  const cacheL3 =
-    cpu.l3CacheKB > 0 ? `${cpu.l3CacheKB} KB` : `${cpu.l3CacheMB} MB`;
+  const cacheL2 = `${cpu.l2CacheKB} KB`;
+  const cacheL3 = `${cpu.l3CacheKB} KB`;
 
   // ---- Resource tiles (now 5 — including GPU) ------------------------
   const resourceCards = [

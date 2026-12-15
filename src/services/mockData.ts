@@ -375,6 +375,9 @@ export const INITIAL_PROCESSES: ProcessDto[] = [
   },
 ];
 
+const getMockProcesses = (processNames: string[]): ProcessDto[] =>
+  INITIAL_PROCESSES.filter((process) => processNames.includes(process.processName));
+
 // ==========================================
 // SYSTEM PERFORMANCE
 // ==========================================
@@ -389,8 +392,8 @@ export const INITIAL_PERFORMANCE: SystemPerformanceDto = {
     logicalProcessors: 32,
     virtualization: true,
     l1CacheKB: 1024,
-    l2CacheMB: 16,
-    l3CacheMB: 64,
+    l2CacheKB: 16384,
+    l3CacheKB: 65536,
     uptimeSeconds: 384512,
     processesCount: 318,
     threadsCount: 4210,
@@ -422,6 +425,7 @@ export const INITIAL_PERFORMANCE: SystemPerformanceDto = {
     ],
   },
   disk: {
+    diskNumber: 0,
     diskName: 'Samsung SSD 990 PRO',
     driveLetters: ['/'],
     activeTimePercentage: 12.8,
@@ -434,6 +438,10 @@ export const INITIAL_PERFORMANCE: SystemPerformanceDto = {
     pageFile: true,
     diskType: 'NVMe SSD',
     modelName: 'Samsung SSD 990 PRO 2TB NVMe PCIe 4.0 x4',
+    activeTimeHistory: [8, 10, 12, 9, 18, 24, 14, 11, 10, 13, 15, 9, 8, 19, 28, 17, 12, 10, 13, 16, 9, 8, 20, 26, 16, 11, 9, 13, 17, 10, 8, 21, 29, 18, 12, 10, 13, 16, 9, 8, 18, 25, 15, 10, 9, 12, 16, 10, 8, 19, 27, 17, 11, 9, 13, 16, 10, 8, 20, 13],
+    transferRateHistory: [
+      17, 26, 7, 3, 60, 110, 37, 15, 12, 22, 30, 9, 3, 44, 93, 56, 23, 12, 18, 28, 6, 2, 53, 105, 45, 18, 9, 22, 33, 12, 3, 60, 113, 53, 21, 12, 16, 27, 7, 3, 40, 86, 32, 15, 9, 19, 28, 10, 3, 47, 100, 49, 19, 10, 21, 30, 12, 4, 57, 25
+    ],
     readHistory: [
       12, 18, 5, 2, 45, 80, 25, 10, 8, 14, 20, 6, 2, 30, 65, 40, 15, 8, 12, 19,
       4, 1, 35, 70, 30, 12, 6, 15, 22, 8, 2, 40, 75, 35, 14, 8, 11, 18, 5, 2,
@@ -681,7 +689,7 @@ export const INITIAL_USER_SESSIONS: UserSessionDto[] = [
     networkMbps: 13.2,
     gpuUsagePercentage: 0,
     gpuEngines: [],
-    processes: ['google-chrome', 'code', 'node', 'ollama'],
+    processes: getMockProcesses(['google-chrome', 'code', 'node', 'ollama']),
   },
   {
     username: 'root',
@@ -699,7 +707,7 @@ export const INITIAL_USER_SESSIONS: UserSessionDto[] = [
     networkMbps: 0.672,
     gpuUsagePercentage: 0,
     gpuEngines: [],
-    processes: ['systemd', 'dockerd', 'sshd'],
+    processes: getMockProcesses(['systemd', 'dockerd', 'sshd']),
   },
   {
     username: 'guest-sandbox',
@@ -717,7 +725,7 @@ export const INITIAL_USER_SESSIONS: UserSessionDto[] = [
     networkMbps: 0,
     gpuUsagePercentage: 0,
     gpuEngines: [],
-    processes: ['legacy32-helper.exe'],
+    processes: getMockProcesses(['legacy32-helper.exe']),
   },
 ];
 
@@ -737,6 +745,7 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: 1042,
     dependencies: ['RpcSs', 'EventLog'],
     executablePath: 'C:\\Program Files\\JARVIS\\arc-sentinel.exe',
+    group: null,
   },
   {
     serviceName: 'wuauserv',
@@ -749,6 +758,7 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: 2194,
     dependencies: ['rpcss'],
     executablePath: 'C:\\Windows\\system32\\svchost.exe -k netsvcs -p',
+    group: null,
   },
   {
     serviceName: 'docker',
@@ -761,6 +771,7 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: 2190,
     dependencies: ['containerd', 'lanmanworkstation'],
     executablePath: '/usr/bin/dockerd',
+    group: null,
   },
   {
     serviceName: 'PostgreSQL-x64-16',
@@ -773,6 +784,7 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: null,
     dependencies: ['Tcpip'],
     executablePath: 'C:\\Program Files\\PostgreSQL\\16\\bin\\pg_ctl.exe runservice -N "postgresql-x64-16"',
+    group: null,
   },
   {
     serviceName: 'Spooler',
@@ -785,6 +797,7 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: null,
     dependencies: ['RpcSs', 'http'],
     executablePath: 'C:\\Windows\\System32\\spoolsv.exe',
+    group: null,
   },
   {
     serviceName: 'sshd',
@@ -797,6 +810,7 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: 1824,
     dependencies: [],
     executablePath: '/usr/sbin/sshd -D',
+    group: null,
   },
   {
     serviceName: 'AudioSrv',
@@ -809,6 +823,7 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: 3410,
     dependencies: ['AudioEndpointBuilder', 'RpcSs'],
     executablePath: 'C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted -p',
+    group: null,
   },
   {
     serviceName: 'systemd-resolved',
@@ -821,5 +836,6 @@ export const INITIAL_SERVICES: ServiceDto[] = [
     processId: 780,
     dependencies: [],
     executablePath: '/lib/systemd/systemd-resolved',
+    group: null,
   },
 ];
