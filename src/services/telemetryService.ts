@@ -405,12 +405,7 @@ private stopPolling(): void {
   }
 }
 
-  private stopPolling(): void {
-    if (this.timerId !== null) {
-      window.clearInterval(this.timerId);
-      this.timerId = null;
-    }
-  }
+
 
   private async get<T>(path: string): Promise<T> {
     const response = await fetch(`${API_BASE_URL}${path}`, {
