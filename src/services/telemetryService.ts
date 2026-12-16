@@ -989,6 +989,16 @@ private mapProcessGroup(group: AnyRecord): ProcessGroupDto {
     networkTotalBytesPerSecond: metricSum(upload, download),
     gpuPercentage: metricValue(group.totalGpuUsagePercentage),
     powerUsage: powerUsage ?? 'N/A',
+groupKey: String(group.groupKey ?? ''),
+category: String(group.category ?? 'Background') as ProcessGroupDto['category'],
+processId: numberValue(group.processId),
+windowCount: numberValue(group.windowCount),
+hasVisibleWindow: Boolean(group.hasVisibleWindow),
+groupType: String(group.groupType ?? 'Application'),
+serviceNames: Array.isArray(group.serviceNames) ? group.serviceNames : [],
+serviceDisplayNames: Array.isArray(group.serviceDisplayNames)
+  ? group.serviceDisplayNames
+  : [],
     processes,
   };
 }

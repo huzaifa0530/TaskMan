@@ -54,9 +54,15 @@ export interface ProcessDto {
   commandLine: string | null;
 }
 export interface ProcessGroupDto {
+  groupKey: string;
+  category: 'Apps' | 'Background' | 'Windows';
+  processId: number;
   applicationName: string;
   executablePath: string | null;
+  groupType: string;
   processCount: number;
+  windowCount: number;
+  hasVisibleWindow: boolean;
   memoryBytes: number;
   cpuPercentage: number | null;
   diskReadMBps: number | null;
@@ -67,6 +73,8 @@ export interface ProcessGroupDto {
   networkTotalBytesPerSecond: number | null;
   gpuPercentage: number | null;
   powerUsage: string;
+  serviceNames: string[];
+  serviceDisplayNames: string[];
   processes: ProcessDto[];
 }
 export interface MetricDataPoint {

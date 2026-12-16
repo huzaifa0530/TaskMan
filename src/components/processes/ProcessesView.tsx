@@ -72,6 +72,7 @@ const procNet = (p: ProcessDto): number =>
   (p.downloadBytesPerSecond ?? 0) + (p.uploadBytesPerSecond ?? 0);
 
 interface ProcessGroup {
+  groupKey: string;
   name: string;
   processes: ProcessDto[];
   status: string;
@@ -88,6 +89,7 @@ interface ProcessGroup {
 const buildGroups = (groups: ProcessGroupDto[]): ProcessGroup[] =>
   groups.map((g) => ({
     name: g.applicationName,
+groupKey: g.groupKey,
     processes: g.processes,
     status: g.processes.some((p) => p.status === 'Running')
       ? 'Running'
