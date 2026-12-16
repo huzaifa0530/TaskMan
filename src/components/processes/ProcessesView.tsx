@@ -65,11 +65,11 @@ const powerColor = (v?: string | null): string => {
 };
 
 const procDisk = (p: ProcessDto): number =>
-  p.totalBytesPerSecond ??
-  (p.readBytesPerSecond ?? 0) + (p.writeBytesPerSecond ?? 0);
+  Math.max(0, p.diskReadMBps ?? 0) + Math.max(0, p.diskWriteMBps ?? 0);
 
 const procNet = (p: ProcessDto): number =>
-  (p.downloadBytesPerSecond ?? 0) + (p.uploadBytesPerSecond ?? 0);
+  Math.max(0, p.networkDownloadBytesPerSecond ?? 0) +
+  Math.max(0, p.networkUploadBytesPerSecond ?? 0);
 
 interface ProcessGroup {
   groupKey: string;
@@ -89,26 +89,32 @@ interface ProcessGroup {
 const buildGroups = (groups: ProcessGroupDto[]): ProcessGroup[] =>
   groups.map((g) => ({
     name: g.applicationName,
-groupKey: g.groupKey,
+    groupKey: g.groupKey,
     processes: g.processes,
     status: g.processes.some((p) => p.status === 'Running')
       ? 'Running'
       : g.processes[0]?.status ?? 'Unknown',
-    userName: g.processes[0]?.userName ?? null,
-    cpu: g.cpuPercentage,
-    memory: g.memoryBytes,
+    userName: g.processes[0]?.username ?? null,
+    cpu: g.totalCpu,
+    memory: g.totalMemoryUsage,
     disk:
-      g.diskTotalMBps === null
+      g.totalDiskReadMBps < 0 && g.totalDiskWriteMBps < 0
         ? null
-        : g.diskTotalMBps * 1024 * 1024,
-    network: g.networkTotalBytesPerSecond,
-    gpu: g.gpuPercentage,
-    power: g.powerUsage,
+        : (Math.max(0, g.totalDiskReadMBps) + Math.max(0, g.totalDiskWriteMBps)) *
+          1024 *
+          1024,
+    network:
+      g.totalNetworkDownloadBytesPerSecond < 0 &&
+      g.totalNetworkUploadBytesPerSecond < 0
+        ? null
+        : Math.max(0, g.totalNetworkDownloadBytesPerSecond) +
+          Math.max(0, g.totalNetworkUploadBytesPerSecond),
+    gpu: g.totalGpuUsagePercentage < 0 ? null : g.totalGpuUsagePercentage,
+    power: firstPowerLevel(g.processes),
     minPid: g.processes.length
       ? Math.min(...g.processes.map((p) => p.processId))
       : 0,
   }));
-
 interface Metrics {
   name: string;
   pid: number;
@@ -119,16 +125,17 @@ interface Metrics {
   gpu: number;
   power: number;
 }
-
 const procMetrics = (p: ProcessDto): Metrics => ({
   name: p.processName.toLowerCase(),
   pid: p.processId,
-  cpu: p.usagePercentage ?? -1,
-  memory: p.memoryBytes ?? 0,
-  disk: procDisk(p),
-  network: procNet(p),
-  gpu: p.gpuPercentage ?? -1,
-  power: powerRank(p.powerUsageLevel),
+  cpu: p.cpu ?? -1,
+  memory: p.memoryUsage ?? 0,
+  disk: (p.diskReadMBps ?? 0) + (p.diskWriteMBps ?? 0),
+  network:
+    (p.networkDownloadBytesPerSecond ?? 0) +
+    (p.networkUploadBytesPerSecond ?? 0),
+  gpu: p.gpuUsagePercentage ?? -1,
+  power: powerRank(p.power_usage),
 });
 
 const groupMetrics = (g: ProcessGroup): Metrics => ({
