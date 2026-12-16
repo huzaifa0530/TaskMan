@@ -207,7 +207,8 @@ class TelemetryService {
   private subscribers = new Set<Subscriber>();
   private errorSubscribers = new Set<ErrorSubscriber>();
 
-  private timerId: number | null = null;
+private timerId: number | null = null;
+private pollingGeneration = 0;
   private intervalMs = POLL_INTERVAL;
   private isPaused = false;
   private simulationMode: SimulationMode = 'normal';
@@ -355,16 +356,54 @@ class TelemetryService {
     void this.refresh();
   }
 
-  private startPolling(): void {
-    if (typeof window === 'undefined' || this.isPaused) return;
 
-    this.stopPolling();
-    void this.refresh();
+private startPolling(): void {
+  if (typeof window === 'undefined' || this.isPaused) return;
 
-    this.timerId = window.setInterval(() => {
-      void this.refresh();
-    }, this.intervalMs);
+  this.stopPolling();
+
+  const generation = ++this.pollingGeneration;
+
+  const poll = async (): Promise<void> => {
+    if (
+      generation !== this.pollingGeneration ||
+      this.isPaused ||
+      this.simulationMode !== 'normal'
+    ) {
+      return;
+    }
+
+    const startedAt = Date.now();
+
+    await this.refresh();
+
+    if (
+      generation !== this.pollingGeneration ||
+      this.isPaused ||
+      this.simulationMode !== 'normal'
+    ) {
+      return;
+    }
+
+    const elapsed = Date.now() - startedAt;
+    const delay = Math.max(100, this.intervalMs - elapsed);
+
+    this.timerId = window.setTimeout(() => {
+      void poll();
+    }, delay);
+  };
+
+  void poll();
+}
+
+private stopPolling(): void {
+  this.pollingGeneration++;
+
+  if (this.timerId !== null && typeof window !== 'undefined') {
+    window.clearTimeout(this.timerId);
+    this.timerId = null;
   }
+}
 
   private stopPolling(): void {
     if (this.timerId !== null) {
@@ -387,23 +426,39 @@ class TelemetryService {
     return response.json() as Promise<T>;
   }
 
-  private async optionalGet<T>(endpoint: string): Promise<T | null> {
-    try {
-      const response = await fetch(`${API_BASE_URL}${endpoint}`);
 
-      if (!response.ok) {
-        console.error(
-          `[API] ${endpoint}: ${response.status} ${response.statusText}`
-        );
-        return null;
-      }
+private async optionalGet<T>(endpoint: string): Promise<T | null> {
+  const controller = new AbortController();
 
-      return await response.json() as T;
-    } catch (error) {
-      console.error(`[API] ${endpoint} failed:`, error);
+  const timeoutId = window.setTimeout(
+    () => controller.abort(),
+    5000
+  );
+
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      console.error(
+        `[API] ${endpoint}: ${response.status} ${response.statusText}`
+      );
       return null;
     }
+
+    return await response.json() as T;
+  } catch (error) {
+    console.error(`[API] ${endpoint} failed:`, error);
+    return null;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
+}
+
 
   private async refresh(): Promise<void> {
     if (
@@ -499,8 +554,11 @@ class TelemetryService {
         );
       }
 
-      this.hasReceivedData = true;
-      this.currentError = null;
+this.hasReceivedData = true;
+
+this.currentError = processes === null
+  ? 'Process telemetry endpoint failed. Check /api/Processes/grouped.'
+  : null;;
       this.notifyErrorSubscribers();
       this.notifySubscribers();
     } catch (error) {
