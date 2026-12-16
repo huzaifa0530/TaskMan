@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo } from 'react';
 import {
   ArrowUpDown,
@@ -65,11 +64,25 @@ const powerColor = (v?: string | null): string => {
 };
 
 const procDisk = (p: ProcessDto): number =>
-  Math.max(0, p.diskReadMBps ?? 0) + Math.max(0, p.diskWriteMBps ?? 0);
+  Math.max(0, p.readBytesPerSecond ?? 0) +
+  Math.max(0, p.writeBytesPerSecond ?? 0);
 
 const procNet = (p: ProcessDto): number =>
-  Math.max(0, p.networkDownloadBytesPerSecond ?? 0) +
-  Math.max(0, p.networkUploadBytesPerSecond ?? 0);
+  Math.max(0, p.downloadBytesPerSecond ?? 0) +
+  Math.max(0, p.uploadBytesPerSecond ?? 0);
+
+const firstPowerLevel = (procs: ProcessDto[]): string | null => {
+  let best: string | null = null;
+  let bestRank = -1;
+  for (const p of procs) {
+    const r = powerRank(p.powerUsageLevel ?? '');
+    if (r > bestRank) {
+      bestRank = r;
+      best = p.powerUsageLevel ?? null;
+    }
+  }
+  return best;
+};
 
 interface ProcessGroup {
   groupKey: string;
@@ -94,27 +107,18 @@ const buildGroups = (groups: ProcessGroupDto[]): ProcessGroup[] =>
     status: g.processes.some((p) => p.status === 'Running')
       ? 'Running'
       : g.processes[0]?.status ?? 'Unknown',
-    userName: g.processes[0]?.username ?? null,
-    cpu: g.totalCpu,
-    memory: g.totalMemoryUsage,
-    disk:
-      g.totalDiskReadMBps < 0 && g.totalDiskWriteMBps < 0
-        ? null
-        : (Math.max(0, g.totalDiskReadMBps) + Math.max(0, g.totalDiskWriteMBps)) *
-          1024 *
-          1024,
-    network:
-      g.totalNetworkDownloadBytesPerSecond < 0 &&
-      g.totalNetworkUploadBytesPerSecond < 0
-        ? null
-        : Math.max(0, g.totalNetworkDownloadBytesPerSecond) +
-          Math.max(0, g.totalNetworkUploadBytesPerSecond),
-    gpu: g.totalGpuUsagePercentage < 0 ? null : g.totalGpuUsagePercentage,
+    userName: g.processes[0]?.userName ?? null,
+    cpu: g.cpuPercentage,
+    memory: g.memoryBytes,
+    disk: g.diskTotalMBps == null ? null : g.diskTotalMBps * 1024 * 1024,
+    network: g.networkTotalBytesPerSecond,
+    gpu: g.gpuPercentage,
     power: firstPowerLevel(g.processes),
     minPid: g.processes.length
       ? Math.min(...g.processes.map((p) => p.processId))
       : 0,
   }));
+
 interface Metrics {
   name: string;
   pid: number;
@@ -125,17 +129,16 @@ interface Metrics {
   gpu: number;
   power: number;
 }
+
 const procMetrics = (p: ProcessDto): Metrics => ({
   name: p.processName.toLowerCase(),
   pid: p.processId,
-  cpu: p.cpu ?? -1,
-  memory: p.memoryUsage ?? 0,
-  disk: (p.diskReadMBps ?? 0) + (p.diskWriteMBps ?? 0),
-  network:
-    (p.networkDownloadBytesPerSecond ?? 0) +
-    (p.networkUploadBytesPerSecond ?? 0),
-  gpu: p.gpuUsagePercentage ?? -1,
-  power: powerRank(p.power_usage),
+  cpu: p.usagePercentage ?? -1,
+  memory: p.memoryBytes ?? 0,
+  disk: procDisk(p),
+  network: procNet(p),
+  gpu: p.gpuPercentage ?? -1,
+  power: powerRank(p.powerUsageLevel ?? ''),
 });
 
 const groupMetrics = (g: ProcessGroup): Metrics => ({
@@ -335,11 +338,11 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
     }
   };
 
-  const toggleExpanded = (name: string) =>
+  const toggleExpanded = (key: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
 
@@ -528,23 +531,23 @@ export const ProcessesView: React.FC<ProcessesViewProps> = ({
           {filteredGroups.map((g) => {
             const statusStyle = getStatusStyle(g.status);
             const isMulti = g.processes.length > 1;
-            const isOpen = expanded.has(g.name);
+            const isOpen = expanded.has(g.groupKey);
             const first = g.processes[0];
 
             return (
-              <div key={g.name} className="hud-card group p-4 flex flex-col relative">
+              <div key={g.groupKey} className="hud-card group p-4 flex flex-col relative">
                 <div
                   role="button"
                   tabIndex={0}
                   onClick={() =>
                     isMulti && first
-                      ? toggleExpanded(g.name)
+                      ? toggleExpanded(g.groupKey)
                       : first && onSelectProcess(first)
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      if (isMulti && first) toggleExpanded(g.name);
+                      if (isMulti && first) toggleExpanded(g.groupKey);
                       else if (first) onSelectProcess(first);
                     }
                   }}
