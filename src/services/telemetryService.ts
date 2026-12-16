@@ -11,7 +11,7 @@ import {
 import { INITIAL_PERFORMANCE } from './mockData';
 
 // const API_BASE_URL = 'http://localhost:8002';
-const API_BASE_URL =
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ||
   (window.location.hostname === 'localhost' ? 'http://localhost:5000' : 'http://localhost:5000');
 //const API_BASE_URL = 'http://localhost:5000';
